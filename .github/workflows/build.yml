@@ -1,0 +1,30 @@
+name: Build IPA
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Usar o Xcode estável mais recente
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X/Contents/Developer"; fi
+          xcodebuild -version
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Compilar sem assinatura
+        run: |
+          xcodebuild -project Camera17Pro.xcodeproj -scheme Camera17Pro \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Empacotar IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Camera17Pro.app Payload/
+          zip -r Camera17Pro.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Camera17Pro-IPA
+          path: Camera17Pro.ipa
